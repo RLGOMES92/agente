@@ -30,7 +30,9 @@ globalThis.fetch = async (input, init = {}) => {
   throw new Error(`Unexpected Supabase request: ${url.pathname}`);
 };
 
-const { default: app } = await import('./server.js');
+const serverModule = await import('./server.js');
+const { default: app } = serverModule;
+const { isThanksMessage, buildThanksClosing } = serverModule;
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const address = server.address();
@@ -47,6 +49,30 @@ test('/health responde sem depender da inicialização do Supabase', async () =>
   const body = await response.json();
   assert.equal(body.ok, true);
   assert.equal(body.service, 'agente-whatsapp');
+});
+
+test('isThanksMessage detecta agradecimentos e rejeita o resto', () => {
+  for (const text of ['Obrigado!', 'obg', 'Muito obrigada pelo atendimento!', 'Valeu!', 'Agradeço muito', 'brigadão', 'Obrigadão!']) {
+    assert.equal(isThanksMessage(text), true, text);
+  }
+  for (const text of ['Oi, quero um bolo', 'obrigatório comparecer', 'tchau', '21 de dezembro', '', null, undefined, 42]) {
+    assert.equal(isThanksMessage(text), false, String(text));
+  }
+});
+
+test('buildThanksClosing retribui o agradecimento e convida para site/Instagram', () => {
+  assert.equal(
+    buildThanksClosing({ SITE: 'https://dapaz.vercel.app/', INSTAGRAM: 'https://www.instagram.com/dapaz_confeitaria' }),
+    'Por nada! Foi um prazer te atender! 😊 Qualquer coisa, estamos por aqui. Dá uma olhadinha nos nossos bolos e doces no site e no Instagram: https://dapaz.vercel.app/ | https://www.instagram.com/dapaz_confeitaria ✨',
+  );
+  assert.equal(
+    buildThanksClosing({ SITE: 'https://dapaz.vercel.app/' }),
+    'Por nada! Foi um prazer te atender! 😊 Qualquer coisa, estamos por aqui. Dá uma olhadinha nos nossos bolos e doces no site: https://dapaz.vercel.app/ ✨',
+  );
+  assert.equal(
+    buildThanksClosing({}),
+    'Por nada! Foi um prazer te atender! 😊 Qualquer coisa, estamos por aqui.',
+  );
 });
 
 test('tentativas de login com formato inválido também consomem o limite por IP', async () => {

@@ -126,6 +126,29 @@ async function notifyCustomer(company, phone, message, inboundId, suffix = 'cust
   await db.enqueueOutbound(company.id, phone, message, `${inboundId}:${suffix}`);
 }
 
+// Palavras de agradecimento (após remoção de acentos). Padrão propositalmente
+// restrito: só mensagens de agradecimento recebem a resposta de encerramento.
+const THANKS_WORD = /^(obrigad\w*|obg|valeu|agradec\w*|brigad\w*)$/;
+export function isThanksMessage(text) {
+  if (typeof text !== 'string') return false;
+  const normalized = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return normalized.split(/[^a-z0-9]+/).some((word) => THANKS_WORD.test(word));
+}
+
+export function buildThanksClosing(variables = {}) {
+  const site = typeof variables.SITE === 'string' ? variables.SITE.trim() : '';
+  const instagram = typeof variables.INSTAGRAM === 'string' ? variables.INSTAGRAM.trim() : '';
+  let text = 'Por nada! Foi um prazer te atender! 😊 Qualquer coisa, estamos por aqui.';
+  const links = [];
+  if (site) links.push(site);
+  if (instagram) links.push(instagram);
+  if (links.length) {
+    const where = site && instagram ? 'no site e no Instagram' : site ? 'no site' : 'no Instagram';
+    text += ` Dá uma olhadinha nos nossos bolos e doces ${where}: ${links.join(' | ')} ✨`;
+  }
+  return text;
+}
+
 async function handle(company, msg) {
   const phone = msg.from;
   const inboundId = msg.id;
@@ -148,7 +171,17 @@ async function handle(company, msg) {
   let response = inboundId ? await db.getInboundResponse(inboundId) : null;
   if (!response) {
     await db.touchConversation(company.id, phone);
-    if (await db.isPaused(company.id, phone)) return;
+    if (await db.isPaused(company.id, phone)) {
+      // Conversa pausada (atendimento com a equipe): não chama a IA, não
+      // reativa o bot e não transfere de novo — mas um agradecimento do
+      // cliente não fica sem resposta. A resposta sai pela outbox com a
+      // mesma chave de idempotência de uma resposta normal, então uma nova
+      // tentativa do webhook não a duplica nem re-enfileira nada.
+      if (msg.type === 'text' && isThanksMessage(msg.text?.body)) {
+        await notifyCustomer(company, phone, buildThanksClosing(company.variables || {}), inboundId);
+      }
+      return;
+    }
 
     if (msg.type !== 'text' || typeof msg.text?.body !== 'string' || !msg.text.body.trim()) {
       response = await db.saveInboundResponse({
