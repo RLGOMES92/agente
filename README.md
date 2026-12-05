@@ -139,6 +139,8 @@ Depois, entre em `/painel/` pela opção **Acesso da equipe** usando o e-mail e 
 
 A versão desta branch troca a persistência SQLite por Supabase e adapta o Express para Vercel. **Não promover a produção até testar a integração e configurar os segredos.**
 
+Entrada Vercel: `api/index.js` exporta o app Express de `server.js` e `vercel.json` reescreve todas as rotas para ele. Sem esses dois arquivos o deploy não tinha função para executar — foi o motivo do último deploy ficar CANCELED. Node fixado em 20.x (`engines` e `.nvmrc`): o `better-sqlite3` usado pelos testes legados não tem pré-build para Node 24 e a instalação falhava nesse ambiente. O endpoint `GET /health` responde sem depender do Supabase, para o smoke test do deploy funcionar antes dos segredos estarem configurados; as demais rotas continuam exigindo a inicialização.
+
 ### Variáveis privadas obrigatórias na Vercel
 - `SUPABASE_URL`: URL do projeto `agente-whatsapp`.
 - `SUPABASE_SECRET_KEY`: chave secret do Supabase (ou `SUPABASE_SERVICE_ROLE_KEY` legado). Nunca usar no frontend.
@@ -196,6 +198,6 @@ O backend aceita a chave nova `sb_secret_...` e a chave legada `service_role`. A
 
 
 ### Agendamento do worker
-O endpoint `GET /worker` precisa ser chamado periodicamente com `Authorization: Bearer $CRON_SECRET`. Esta branch ainda não contém `vercel.json` nem um agendamento ativo. O projeto Vercel atual está no plano Hobby, que permite Cron no máximo uma vez por dia; isso não atende à recuperação de filas a cada 1–5 minutos. Use um agendador externo que chame o endpoint a cada 5 minutos ou um plano Vercel com intervalo de um minuto. Nunca exponha `CRON_SECRET`.
+O endpoint `GET /worker` precisa ser chamado periodicamente com `Authorization: Bearer $CRON_SECRET`. O projeto Vercel atual está no plano Hobby, que permite Cron no máximo uma vez por dia; isso não atende à recuperação de filas a cada 1–5 minutos, por isso esta branch NÃO usa cron da Vercel. O agendamento vive no GitHub Actions (`.github/workflows/worker.yml`), gratuito, a cada 5 minutos. Para ativá-lo, cadastre dois segredos no repositório (Settings > Secrets and variables > Actions): `WORKER_URL` (URL pública do deploy + `/worker`) e `CRON_SECRET` (o mesmo valor da variável `CRON_SECRET` do projeto Vercel). Nunca exponha `CRON_SECRET` em URL, logs ou arquivos.
 
 Atenção: a Vercel Hobby é destinada a projetos pessoais e não comerciais. Antes de operar o agente para clientes/atividade comercial, confirme um plano ou hospedagem cujos termos permitam esse uso.
