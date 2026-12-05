@@ -7,8 +7,9 @@ import { listCompanies } from './db-supabase.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 // Provedor padrão: Google Gemini (nível gratuito). O modelo pode ser
-// trocado via MODEL; gemini-2.5-flash é elegível ao nível gratuito.
-const MODEL = process.env.MODEL || 'gemini-2.5-flash';
+// trocado via MODEL; gemini-3.5-flash-lite é elegível ao nível gratuito
+// (gemini-2.5-flash foi desativado pela Google em 01/12/2026).
+const MODEL = process.env.MODEL || 'gemini-3.5-flash-lite';
 
 function fill(tpl, vars, id) {
   const s = tpl.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in vars ? String(vars[k]).trim() : m));
