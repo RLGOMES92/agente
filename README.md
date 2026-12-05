@@ -139,7 +139,7 @@ Depois, entre em `/painel/` pela opção **Acesso da equipe** usando o e-mail e 
 
 A versão desta branch troca a persistência SQLite por Supabase e adapta o Express para Vercel. **Não promover a produção até testar a integração e configurar os segredos.**
 
-Entrada Vercel: `api/index.js` exporta o app Express de `server.js` e `vercel.json` reescreve todas as rotas para ele. Sem esses dois arquivos o deploy não tinha função para executar — foi o motivo do último deploy ficar CANCELED. Node fixado em 20.x (`engines` e `.nvmrc`): o `better-sqlite3` usado pelos testes legados não tem pré-build para Node 24 e a instalação falhava nesse ambiente. O endpoint `GET /health` responde sem depender do Supabase, para o smoke test do deploy funcionar antes dos segredos estarem configurados; as demais rotas continuam exigindo a inicialização.
+Entrada Vercel: `api/index.js` exporta o app Express de `server.js` e `vercel.json` reescreve todas as rotas para ele. Sem esses dois arquivos o deploy não tinha função para executar — foi o motivo do último deploy ficar CANCELED. Node fixado em 24.x (`engines` e `.nvmrc`): a Vercel descontinuou o Node 20 em 1º de outubro de 2026 e novos deploys com 20.x falham; o `better-sqlite3` foi atualizado para a v12, com pré-build para Node 24. O endpoint `GET /health` responde sem depender do Supabase, para o smoke test do deploy funcionar antes dos segredos estarem configurados; as demais rotas continuam exigindo a inicialização.
 
 ### Variáveis privadas obrigatórias na Vercel
 - `SUPABASE_URL`: URL do projeto `agente-whatsapp`.
