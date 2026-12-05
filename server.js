@@ -37,7 +37,7 @@ async function ensureInitialized() {
   }
   await initialization;
 }
-if (!process.env.APP_SECRET) console.warn('[SEGURANÇA] APP_SECRET ausente: webhooks serão rejeitados em qualquer ambiente.');
+if (!process.env.APP_SECRET && !process.env.META_APP_SECRET) console.warn('[SEGURANÇA] APP_SECRET ausente: webhooks serão rejeitados em qualquer ambiente.');
 const app = express();
 // Vercel sits behind one trusted proxy; use its forwarded client IP for rate limiting.
 app.set('trust proxy', 1);
@@ -98,7 +98,7 @@ app.get('/webhook', (req, res) => {
 });
 
 app.post('/webhook', async (req,res)=>{
- const secret=process.env.APP_SECRET||'',signature=req.get('x-hub-signature-256')||'';
+ const secret=(process.env.APP_SECRET||process.env.META_APP_SECRET||''),signature=req.get('x-hub-signature-256')||'';
  if(!secret)return res.sendStatus(503);
  if(!verifyMetaSignature(req.raw,signature,secret))return res.sendStatus(401);
  let queued=false;
