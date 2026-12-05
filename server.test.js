@@ -41,6 +41,14 @@ after(async () => {
   globalThis.fetch = realFetch;
 });
 
+test('/health responde sem depender da inicialização do Supabase', async () => {
+  const response = await realFetch(`${baseUrl}/health`);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.service, 'agente-whatsapp');
+});
+
 test('tentativas de login com formato inválido também consomem o limite por IP', async () => {
   for (let attempt = 1; attempt <= 7; attempt += 1) {
     const response = await realFetch(`${baseUrl}/auth/login`, {
