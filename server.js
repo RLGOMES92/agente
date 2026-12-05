@@ -81,6 +81,12 @@ function safeCompanyConfig(company) {
 app.use(express.static(path.join(root, 'public'), { index: 'index.html', maxAge: '1h' }));
 app.get('/painel', (_req,res)=>res.redirect(302,'/'));
 app.use(express.json({ limit: '1mb', verify: (req, _res, buf) => { req.raw = buf; } }));
+// /health fica antes do middleware de inicialização: o smoke test do deploy
+// não deve depender do Supabase nem dos segredos para responder.
+app.get('/health', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json({ ok: true, service: 'agente-whatsapp' });
+});
 app.use(async (_req,res,next)=>{try{await ensureInitialized();next();}catch(e){console.error('[INIT]',e);res.status(503).json({ok:false,error:'Serviço indisponível.'});}});
 
 app.get('/webhook', (req, res) => {
@@ -530,11 +536,6 @@ app.post('/admin/resume', async (req, res) => {
   await db.clearHistory(company, phone);
   await audit('admin.conversation_resumed', null, 'conversation', `${company}:${phone}`);
   return res.json({ ok: true });
-});
-
-app.get('/health', (_req, res) => {
-  res.set('Cache-Control', 'no-store');
-  return res.json({ ok: true, service: 'agente-whatsapp' });
 });
 
 app.use((error, _req, res, _next) => {
