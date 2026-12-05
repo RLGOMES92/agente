@@ -1,11 +1,11 @@
 # Agente WhatsApp multiempresa
 
-Atendimento com Claude e WhatsApp Cloud API, com histórico por cliente, fila de mensagens, transferência para humano e pausa/reativação do bot.
+Atendimento com Gemini (Google) e WhatsApp Cloud API, com histórico por cliente, fila de mensagens, transferência para humano e pausa/reativação do bot.
 
 ## Requisitos
 
 - Node.js 20 ou superior
-- Chave da API da Anthropic para usar a IA
+- Chave da API do Gemini (gratuita, Google AI Studio) para usar a IA — a Anthropic é opcional, só como fallback
 - Para WhatsApp: app Meta com WhatsApp Cloud API, Phone Number ID, token de acesso e webhook HTTPS
 
 ## 1. Instalação e teste local (sem WhatsApp)
@@ -15,7 +15,7 @@ npm install
 cp .env.example .env
 ```
 
-No arquivo `.env`, preencha pelo menos `ANTHROPIC_API_KEY`. Depois execute:
+No arquivo `.env`, preencha pelo menos `GEMINI_API_KEY` (gratuita, em https://aistudio.google.com/apikey). Depois execute:
 
 ```bash
 npm run check
@@ -27,13 +27,13 @@ No simulador, teste perguntas sobre produtos, preços, personalização e pedido
 
 ### Demonstração sem custo de IA
 
-Para experimentar o fluxo básico sem chave da Anthropic e sem conectar o WhatsApp:
+Para experimentar o fluxo básico sem chave de IA e sem conectar o WhatsApp:
 
 ```bash
 npm run demo
 ```
 
-Essa demonstração usa respostas simuladas locais. Ela permite visualizar o acolhimento, a apresentação dos serviços e a pausa após um transbordo, mas **não testa o Claude nem envia mensagens reais**. Para testar respostas geradas por IA, use `npm run chat dapaz` com uma chave válida da Anthropic no arquivo `.env`.
+Essa demonstração usa respostas simuladas locais. Ela permite visualizar o acolhimento, a apresentação dos serviços e a pausa após um transbordo, mas **não testa a IA nem envia mensagens reais**. Para testar respostas geradas por IA, use `npm run chat dapaz` com uma chave válida do Gemini no arquivo `.env`.
 
 ## 2. Configuração da empresa
 
@@ -144,7 +144,7 @@ Entrada Vercel: `api/index.js` exporta o app Express de `server.js` e `vercel.js
 ### Variáveis privadas obrigatórias na Vercel
 - `SUPABASE_URL`: URL do projeto `agente-whatsapp`.
 - `SUPABASE_SECRET_KEY`: chave secret do Supabase (ou `SUPABASE_SERVICE_ROLE_KEY` legado). Nunca usar no frontend.
-- `ANTHROPIC_API_KEY`: chave de API para a IA.
+- `GEMINI_API_KEY`: chave de API do Gemini (Google AI Studio, nível gratuito) para a IA. Sem ela, o código usa `ANTHROPIC_API_KEY` como fallback, se configurada.
 - `APP_SECRET`: segredo Meta usado para validar assinatura dos webhooks.
 - `VERIFY_TOKEN`: token escolhido para validação do webhook Meta.
 - `ADMIN_TOKEN`: token forte para console administrativo.

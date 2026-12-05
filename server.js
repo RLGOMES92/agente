@@ -5,7 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import { loadCompaniesFromDatabase, askClaude, parseReply, FALLBACK_HANDOFF } from './agent.js';
+import { loadCompaniesFromDatabase, askAI, parseReply, FALLBACK_HANDOFF } from './agent.js';
 import { sendText } from './whatsapp.js';
 import * as db from './db-supabase.js';
 import { waitUntil } from '@vercel/functions';
@@ -166,9 +166,9 @@ async function handle(company, msg) {
       let raw;
       try {
         const history = [...await db.getHistory(company.id, phone), { role: 'user', content: inboundText }];
-        raw = await askClaude(company.system, history);
+        raw = await askAI(company.system, history);
       } catch (error) {
-        console.error('[CLAUDE] Erro ao gerar resposta:', error);
+        console.error('[IA] Erro ao gerar resposta:', error);
         response = await db.saveInboundResponse({
           inbound_message_id: inboundId,
           company_id: company.id,

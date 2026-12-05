@@ -2,10 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import { listCompanies } from './db-supabase.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const MODEL = process.env.MODEL || 'claude-sonnet-5-5';
+// Provedor padrão: Google Gemini (nível gratuito). O modelo pode ser
+// trocado via MODEL; gemini-2.5-flash é elegível ao nível gratuito.
+const MODEL = process.env.MODEL || 'gemini-2.5-flash';
 
 function fill(tpl, vars, id) {
   const s = tpl.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in vars ? String(vars[k]).trim() : m));
@@ -29,18 +32,50 @@ export function loadCompanies() {
   return out;
 }
 
+// Converte o histórico interno ({ role: 'user'|'assistant', content })
+// para o formato da API Gemini (roles 'user'/'model').
+export function toGeminiContents(history) {
+  return history.map((m) => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    parts: [{ text: m.content }],
+  }));
+}
+
+export async function askGemini(system, history) {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new Error('GEMINI_API_KEY não configurada. Crie uma chave gratuita no Google AI Studio (aistudio.google.com) e preencha o arquivo .env.');
+  }
+  const client = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+  const model = client.getGenerativeModel({
+    model: MODEL,
+    systemInstruction: system,
+    generationConfig: { maxOutputTokens: 600 },
+  });
+  const res = await model.generateContent({ contents: toGeminiContents(history) });
+  return res.response.text();
+}
+
 export async function askClaude(system, history) {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error('ANTHROPIC_API_KEY não configurada. Preencha o arquivo .env.');
   }
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   const res = await client.messages.create({
-    model: MODEL,
+    model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
     max_tokens: 600,
     system,
     messages: history,
   });
   return res.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+}
+
+// Ponto único de chamada da IA: usa o Gemini (gratuito) quando houver
+// GEMINI_API_KEY; sem ela, volta para a Anthropic se houver crédito/chave.
+// Com a chave do Gemini, a ANTHROPIC_API_KEY não é mais necessária.
+export async function askAI(system, history) {
+  if (process.env.GEMINI_API_KEY) return askGemini(system, history);
+  if (process.env.ANTHROPIC_API_KEY) return askClaude(system, history);
+  throw new Error('Nenhuma chave de IA configurada. Configure GEMINI_API_KEY (gratuita, Google AI Studio) ou ANTHROPIC_API_KEY.');
 }
 
 export const FALLBACK_HANDOFF =
